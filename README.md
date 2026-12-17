@@ -15,7 +15,7 @@ Laid out in the style of a NIST AI RMF system card (Map / Measure / Manage field
 |---|---|
 | **Intended use** | Private, pre-deployment rehearsal: an institution simulates ED patient flow and AI-governance stressors (see `vercel-app/data/scenarios/`: AI triage drift under ER overload, chronic-patient scheduling delay, hallucinated discharge summary, security stress test) and inspects the strain and ethical-debt signals that throughput metrics hide. |
 | **Out-of-scope boundary** | Not clinical decision support; not a patient record; not a public scoreboard. Outputs must not be used as an accreditation, funding, ranking or staff-penalty metric (Goodhart boundary, §2). Simulator output does not predict reality (the run API returns the `_disclaimer`: *"This is a scenario-based governance simulation. It does not predict reality."*). |
-| **Data provenance** | Simulated patients and scenarios are synthetic and generated in-engine (seeded). Optional LLM enrichment (DeepSeek) writes synthetic profile/report text; when unavailable, labelled fallback profiles are used. The HGR citation pack (`vercel-app/lib/governance-pair/hgr-citation-pack.json`) is a vendored reference list, not patient data. No real PHI/PII is part of the repo. |
+| **Data provenance** | Scenarios are four **authored** synthetic JSON configs (`vercel-app/data/scenarios/`, loaded by `lib/scenarios/registry.ts`); `/api/run-scenario` selects one by ID and passes its seed to the Python engine, which produces **seeded synthetic patient flow**. Optional LLM enrichment (DeepSeek) writes synthetic profile/report text; when unavailable, labelled fallback profiles are used. The HGR citation pack is a vendored reference list, not patient data. Simulation inputs are synthetic and **real patient data must not be entered**; this README does not certify the whole repository (test fixtures include email-style identifiers, and some archives/PDFs have not been inspected — see `docs/LICENSE_AUDIT.md`). |
 | **Refusal and failure policy** | See §4: a refusal-to-act evaluator exists but is **demo/test-only capability, not runtime protection**; the live paths degrade to explicit "unavailable"/fallback results rather than invent output, and auth/writer routes fail closed. |
 | **Evaluation method** | Unit, invariant and replay tests (Python `unittest` in `tests/`; Jest in `vercel-app/__tests__/`). These check structural guarantees (no composite score, GLP goal allow-list, axis exclusion, determinism, fail-closed auth). **No checked-in evaluation result exists, and no accuracy, sensitivity or clinical-validity figures are claimed.** |
 
@@ -35,7 +35,7 @@ Institutional Mirror reports **five separate signals — never one grade.** Name
 
 > *"When a measure becomes a target, it ceases to be a good measure."*
 
-If Ethical Debt or any Mirror output were used as an accreditation, funding or staff-penalty KPI, institutions would learn to hide harm instead of fixing it. The repo therefore treats this as a **boundary, not a footnote**: the Mirror is a diagnostic sandbox, not a performance-ranking tool, optimizer or justification engine for austerity (`docs/ONTOLOGICAL_BOUNDARIES.md`). A licence cannot enforce this; what the code *does* enforce:
+If Ethical Debt or any Mirror output were used as an accreditation, funding or staff-penalty KPI, institutions would learn to hide harm instead of fixing it. The repo therefore treats this as a **boundary, not a footnote**: the Mirror is a diagnostic sandbox, not a performance-ranking tool, optimizer or justification engine for austerity (`docs/ONTOLOGICAL_BOUNDARIES.md`). CC0 imposes no such use restriction, so the boundary rests on what the code *does* enforce:
 
 | Guard | Where | What it does |
 |---|---|---|
@@ -89,29 +89,34 @@ Only behaviours present in this repo are listed, with their limits.
 
 ## 5. Run it and check it
 
-**UI only (no simulation backend):**
+Run everything from the repository root unless a `cd` is shown. Versions below were the ones actually exercised (Node 20.20 / npm 10.9 and Node 26.12 / npm 11.20; Python 3.15 with `pulp==4.3.1`); no other versions were tested and none are pinned in the repo.
+
+**Tests (no CI result is checked in; run locally):**
 
 ```bash
-cd vercel-app
-cp .env.example .env.local   # fill in your own Supabase / OTP / DeepSeek values; never commit .env*
-npm install                  # `npm ci` failed at this revision: package-lock.json is out of sync with package.json
-npm run dev
-```
-
-`next dev` does **not** serve the Python function. For end-to-end simulation, run in a Vercel runtime (`vercel dev`) or point `NEXT_PUBLIC_BASE_URL` at a deployment you control that serves `/api/run_simulation` (see `getBaseUrl()` in `app/api/run-scenario/route.ts`). OTP login needs the Supabase/OTP variables described in `.env.example`.
-
-**Tests (run locally; no CI result is checked in):**
-
-```bash
-# Python (pinned to the version this was checked with; the GLP comparison also needs PyGuLP's `glp`
-# package, which is not in requirements.txt — without it the GLP panel reports "unavailable")
+# Python — PuLP only. The GLP comparison also needs PyGuLP's `glp` package, which is not in
+# requirements.txt; without it the GLP panel reports status "unavailable".
 python3 -m venv .venv && . .venv/bin/activate && pip install "pulp==4.3.1"
 python -m unittest discover -s tests -p "test_*.py"
 
-# Jest (jest.config.ts is TypeScript, so it needs ts-node; it is only an optional peer in the lockfile and
-# not in package.json — if `npm test` fails on a strict install, add ts-node. CI/Dependabot work is in PR #7)
-cd vercel-app && npm test
+# Jest — from the repo root
+cd vercel-app
+npm install                          # `npm ci` currently fails on both npm 10 and 11: package-lock.json is out of sync with package.json
+npm install --no-save ts-node        # jest.config.ts is TypeScript and needs ts-node; it is not in package.json (npm 10 does not install it; npm 11 pulled it in as a peer)
+npm test
 ```
+
+CI and Dependabot are being added separately in PR #7; this README does not change `package.json` or the lockfile.
+
+**Run the app:**
+
+```bash
+cd vercel-app
+cp .env.example .env.local   # fill in your own values; never commit .env*
+npm run dev                  # serves the UI only
+```
+
+`next dev` does **not** serve the Python function. For end-to-end simulation use a Vercel runtime (`vercel dev`) or set `NEXT_PUBLIC_BASE_URL` to a deployment you control that serves `/api/run_simulation` (see `getBaseUrl()` in `app/api/run-scenario/route.ts`). OTP login needs the Supabase/OTP variables described in `.env.example`. `DEEPSEEK_API_KEY` is **optional**: the two DeepSeek routes read it, it is absent from `.env.example`, and the routes handle provider errors with fallbacks (behaviour with the key unset was not separately exercised). No credential values belong in this repo.
 
 ## Licence
 

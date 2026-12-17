@@ -76,6 +76,7 @@ flowchart LR
 | `streamlit/` | Standalone Streamlit visualiser with its own engine copy and playback layer (`complete_ui.py` instantiates and runs the simulation itself). It is not fed by the deployed signals. |
 | `tests/` | Python `unittest` suites: clinical grounding, capacity/admissions, PSS breach floor, no-composite invariant, GLP objective guard, phase-1 reflective state, stress test. |
 | `docs/` | Ontological boundaries, goal, terminology, systems ontology, keystones, research notes. |
+| `schemas/`, `scripts/` | Strain-snapshot schema + synthetic example, and the deterministic clinic-day replay (§6). `engine/snapshot_loader.py` is the loader. |
 
 ## 4. Honest-AI behaviours (what is actually wired)
 
@@ -116,6 +117,83 @@ npm run dev                  # serves the UI only
 ```
 
 `next dev` does **not** serve the Python function. For end-to-end simulation use a Vercel runtime (`vercel dev`) or set `NEXT_PUBLIC_BASE_URL` to a deployment you control that serves `/api/run_simulation` (see `getBaseUrl()` in `app/api/run-scenario/route.ts`). OTP login needs the Supabase/OTP variables described in `.env.example`. `DEEPSEEK_API_KEY` is **optional**: the two DeepSeek routes read it, it is absent from `.env.example`, and the routes handle provider errors with fallbacks (behaviour with the key unset was not separately exercised). No credential values belong in this repo.
+
+## 6. Snapshot loader and synthetic clinic-day replay
+
+A small pipe from an **aggregate strain snapshot** into the simulator. It **consumes a `strain_snapshot.json` that was produced elsewhere; it does not connect to, read from or ingest any live clinic data**, and the replay below uses a **synthetic** example only.
+
+| Piece | Path | What it does |
+|---|---|---|
+| Schema | `schemas/strain_snapshot.schema.json` | JSON Schema (2020-12) for the snapshot. Every aggregate is either a known value with `n_known`/`n_excluded` counts or an explicit `abstained` state. `strain_index` is an unvalidated descriptive heuristic (`method.validated` is always `false`). |
+| Synthetic example | `schemas/examples/strain_snapshot.synthetic.json` | Generated data only (`synthetic_only: true`; sites `syn-*`). |
+| Loader | `engine/snapshot_loader.py` | Validates (stdlib-only validator, no new dependency), then maps into a scenario dict shaped like `vercel-app/data/scenarios/*.json` plus `event_sourced_engine.Event` objects the reflective engines already read. |
+| Replay | `scripts/demo_clinic_day.py` | Voice -> Clinic Ops -> Lab Accountability -> Governance Report. |
+
+Loader behaviour you can rely on (each is covered in `tests/test_snapshot_loader.py`):
+
+- **Refuses non-synthetic input.** `synthetic_only` must be `true`; there is no override.
+- **Abstention is preserved, never imputed.** If the snapshot abstained on a site's `strain_index`, no stressor or severity is derived from it and the abstention is reported.
+- **Deterministic.** Same snapshot + seed gives identical output; `random.Random(seed)` is the only randomness; no clock, no network, no sleeping.
+- **Derived events are illustrative.** The engine figures in the Governance Report are computed from aggregates mapped to events (`derived_from_snapshot: true`); they are not measurements. The Voice stage is scripted text, not audio or speech recognition. `beds` and maturity fields are omitted from the scenario because the snapshot does not contain them.
+
+Run it (Python 3 standard library only, from the repository root):
+
+```bash
+python3 scripts/demo_clinic_day.py            # defaults: bundled synthetic snapshot, --seed 1005
+python3 scripts/demo_clinic_day.py --snapshot path/to/other_synthetic_snapshot.json --seed 1005
+python3 -m pytest -q tests/test_snapshot_loader.py
+```
+
+Expected output (byte-identical on every run; the `[mm:ss]` stamps are **simulated** time over 90 s, not wall-clock):
+
+```text
+=== Clinic-day replay (SYNTHETIC, snapshot-driven, no live data) ===
+snapshot window: 2026-01-05T00:00:00.000Z -> 2026-01-06T00:00:00.000Z
+seed: 1005   synthetic_only: True   strain_index validated: False
+
+--- Stage 1/4: Voice (scripted lines, no audio, no ASR) ---
+[00:00] Front desk (scripted): walk-in logged at syn-clinic-a.
+[00:01] Front desk (scripted): walk-in logged at syn-clinic-a.
+[00:03] Front desk (scripted): an appointment check-in at syn-clinic-a.
+[00:04] Front desk (scripted): a no-show was noted at syn-clinic-a.
+[00:06] Front desk (scripted): a no-show was noted at syn-clinic-a.
+[00:08] Front desk (scripted): a no-show was noted at syn-clinic-a.
+[00:09] Front desk (scripted): a no-show was noted at syn-clinic-a.
+[00:11] Front desk (scripted): a cancellation was noted at syn-clinic-a.
+[00:12] Front desk (scripted): a recall contact was logged at syn-clinic-a.
+[00:14] Front desk (scripted): a recall contact was logged at syn-clinic-a.
+[00:16] Front desk (scripted): a walk-in has arrived at syn-clinic-b.
+[00:17] Front desk (scripted): a walk-in has arrived at syn-clinic-b.
+[00:19] Front desk (scripted): a no-show was noted at syn-clinic-b.
+[00:20] Front desk (scripted): a no-show was noted at syn-clinic-b.
+
+--- Stage 2/4: Clinic Ops ---
+[00:22] syn-clinic-a: wait_minutes_mean = 31.7 (n_known=6, n_excluded=4)
+        syn-clinic-a: strain signals = 7, strain_index = 67.9 (n_known=7, n_excluded=0)
+[00:33] syn-clinic-b: wait_minutes_mean = 21.75 (n_known=4, n_excluded=0)
+        syn-clinic-b: strain signals = 2, strain_index = ABSTAINED: insufficient_sample (n_known=1, n_excluded=1)
+overall strain_index = 59.4 (n_known=8, n_excluded=1)
+
+--- Stage 3/4: Lab Accountability ---
+[00:45] syn-lab-1: SLA met=6 breached=3 unresolved=1 (unresolved is neither met nor breached)
+        syn-lab-1: sla_met_rate = 0.667 (n_known=9, n_excluded=1)
+
+--- Stage 4/4: Governance Report ---
+[01:07] Events derived from snapshot aggregates: 24 (mapped scenario stressors: 1)
+        Simulator-derived (illustrative, aggregate-based; not measured):
+          hidden_strain.latent_stress     = 0.255
+          hidden_strain.unresolved_pressure = 0.064
+          governance.governance_drift     = 0.145
+          governance.escalation_congestion = 0.000
+        Unknown/abstained reading share in source: 0.337
+        Abstentions carried through (nothing imputed): 1
+          - syn-clinic-b: strain.strain_index
+
+Boundary: synthetic snapshot produced elsewhere; not live clinic data; not clinical decision support; not a ranking of any site or person.
+[01:30] replay complete (90 simulated seconds, 0 real seconds waited)
+```
+
+This is a non-clinical governance rehearsal. The numbers describe a synthetic file, not any real clinic, and are not validated against any outcome.
 
 ## Licence
 

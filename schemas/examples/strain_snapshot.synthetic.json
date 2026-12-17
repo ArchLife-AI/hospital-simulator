@@ -1,0 +1,242 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_kind": "strain_snapshot",
+  "generated_at": "2026-01-06T00:00:00.000Z",
+  "window": {
+    "start": "2026-01-05T00:00:00.000Z",
+    "end": "2026-01-06T00:00:00.000Z"
+  },
+  "synthetic_only": true,
+  "source": {
+    "event_count": 33,
+    "by_type": {
+      "ClinicIntakeEvent": 14,
+      "FrontlineStrainSignal": 9,
+      "LabAccountabilityEvent": 10
+    }
+  },
+  "method": {
+    "min_sample_for_aggregate": 3,
+    "strain_index_definition": "strain_index = mean(known FrontlineStrainSignal.severity) / 4 * 100, rounded to 1 decimal. Descriptive heuristic only; not validated against any outcome.",
+    "validated": false
+  },
+  "overall": {
+    "site_count": 3,
+    "strain_index": {
+      "state": "known",
+      "value": 59.4,
+      "n_known": 8,
+      "n_excluded": 1
+    },
+    "unknown_reading_share": 0.337
+  },
+  "sites": [
+    {
+      "site_ref": "syn-clinic-a",
+      "event_count": 17,
+      "intake": {
+        "event_count": 10,
+        "by_kind": {
+          "walk_in": 2,
+          "booked_checkin": 1,
+          "no_show": 4,
+          "cancellation": 1,
+          "recall_contact": 2
+        },
+        "wait_minutes_mean": {
+          "state": "known",
+          "value": 31.7,
+          "n_known": 6,
+          "n_excluded": 4
+        }
+      },
+      "strain": {
+        "signal_count": 7,
+        "by_kind": {
+          "queue_overload": 3,
+          "staff_overtime": 4,
+          "rework_pressure": 0,
+          "interruption_load": 0,
+          "other": 0
+        },
+        "severity_mean": {
+          "state": "known",
+          "value": 2.71,
+          "n_known": 7,
+          "n_excluded": 0
+        },
+        "strain_index": {
+          "state": "known",
+          "value": 67.9,
+          "n_known": 7,
+          "n_excluded": 0
+        }
+      },
+      "lab": {
+        "event_count": 0,
+        "by_kind": {
+          "stage_transition": 0,
+          "defect_reported": 0,
+          "sla_check": 0,
+          "dispatched": 0
+        },
+        "defects_by_category": {
+          "IMPRESSION_VOID": 0,
+          "MARGIN_DISCREPANCY": 0,
+          "SHADE_MISMATCH": 0,
+          "FRACTURE": 0,
+          "FIT_ISSUE": 0,
+          "OCCLUSION_ERROR": 0,
+          "OTHER": 0
+        },
+        "sla_checks_met": 0,
+        "sla_checks_breached": 0,
+        "sla_checks_unresolved": 0,
+        "sla_met_rate": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 0,
+          "n_excluded": 0
+        }
+      }
+    },
+    {
+      "site_ref": "syn-clinic-b",
+      "event_count": 6,
+      "intake": {
+        "event_count": 4,
+        "by_kind": {
+          "walk_in": 2,
+          "booked_checkin": 0,
+          "no_show": 2,
+          "cancellation": 0,
+          "recall_contact": 0
+        },
+        "wait_minutes_mean": {
+          "state": "known",
+          "value": 21.75,
+          "n_known": 4,
+          "n_excluded": 0
+        }
+      },
+      "strain": {
+        "signal_count": 2,
+        "by_kind": {
+          "queue_overload": 2,
+          "staff_overtime": 0,
+          "rework_pressure": 0,
+          "interruption_load": 0,
+          "other": 0
+        },
+        "severity_mean": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 1,
+          "n_excluded": 1
+        },
+        "strain_index": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 1,
+          "n_excluded": 1
+        }
+      },
+      "lab": {
+        "event_count": 0,
+        "by_kind": {
+          "stage_transition": 0,
+          "defect_reported": 0,
+          "sla_check": 0,
+          "dispatched": 0
+        },
+        "defects_by_category": {
+          "IMPRESSION_VOID": 0,
+          "MARGIN_DISCREPANCY": 0,
+          "SHADE_MISMATCH": 0,
+          "FRACTURE": 0,
+          "FIT_ISSUE": 0,
+          "OCCLUSION_ERROR": 0,
+          "OTHER": 0
+        },
+        "sla_checks_met": 0,
+        "sla_checks_breached": 0,
+        "sla_checks_unresolved": 0,
+        "sla_met_rate": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 0,
+          "n_excluded": 0
+        }
+      }
+    },
+    {
+      "site_ref": "syn-lab-1",
+      "event_count": 10,
+      "intake": {
+        "event_count": 0,
+        "by_kind": {
+          "walk_in": 0,
+          "booked_checkin": 0,
+          "no_show": 0,
+          "cancellation": 0,
+          "recall_contact": 0
+        },
+        "wait_minutes_mean": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 0,
+          "n_excluded": 0
+        }
+      },
+      "strain": {
+        "signal_count": 0,
+        "by_kind": {
+          "queue_overload": 0,
+          "staff_overtime": 0,
+          "rework_pressure": 0,
+          "interruption_load": 0,
+          "other": 0
+        },
+        "severity_mean": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 0,
+          "n_excluded": 0
+        },
+        "strain_index": {
+          "state": "abstained",
+          "reason": "insufficient_sample",
+          "n_known": 0,
+          "n_excluded": 0
+        }
+      },
+      "lab": {
+        "event_count": 10,
+        "by_kind": {
+          "stage_transition": 3,
+          "defect_reported": 0,
+          "sla_check": 4,
+          "dispatched": 3
+        },
+        "defects_by_category": {
+          "IMPRESSION_VOID": 0,
+          "MARGIN_DISCREPANCY": 0,
+          "SHADE_MISMATCH": 0,
+          "FRACTURE": 0,
+          "FIT_ISSUE": 0,
+          "OCCLUSION_ERROR": 0,
+          "OTHER": 0
+        },
+        "sla_checks_met": 6,
+        "sla_checks_breached": 3,
+        "sla_checks_unresolved": 1,
+        "sla_met_rate": {
+          "state": "known",
+          "value": 0.667,
+          "n_known": 9,
+          "n_excluded": 1
+        }
+      }
+    }
+  ]
+}

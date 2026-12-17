@@ -94,6 +94,30 @@ class SnapshotLoaderTests(unittest.TestCase):
             with self.assertRaises(SnapshotValidationError):
                 validate_snapshot(snap)
 
+    def test_rejects_inconsistent_source_totals_and_aggregates(self):
+        cases = {
+            "source.event_count": lambda s: (s["source"].__setitem__("event_count", 34),
+                                             s["source"]["by_type"].__setitem__("LabAccountabilityEvent", 11)),
+            "by_type intake": lambda s: (s["source"]["by_type"].__setitem__("ClinicIntakeEvent", 15),
+                                         s["source"]["by_type"].__setitem__("FrontlineStrainSignal", 8)),
+            "by_type strain swap": lambda s: (s["source"]["by_type"].__setitem__("FrontlineStrainSignal", 10),
+                                              s["source"]["by_type"].__setitem__("LabAccountabilityEvent", 9)),
+            "known below min sample": lambda s: s["sites"][1]["strain"].__setitem__(
+                "strain_index", {"state": "known", "value": 50.0, "n_known": 1, "n_excluded": 1}),
+            "abstained above min sample": lambda s: s["sites"][0]["strain"]["strain_index"].update(
+                {"state": "abstained", "reason": "insufficient_sample"}) or s["sites"][0]["strain"]["strain_index"].pop("value", None),
+            "excluded miscounted": lambda s: s["sites"][0]["intake"]["wait_minutes_mean"].__setitem__("n_excluded", 0),
+            "sla n_known": lambda s: s["sites"][2]["lab"]["sla_met_rate"].update({"n_known": 8, "n_excluded": 2}),
+            "overall n_known": lambda s: s["overall"]["strain_index"].__setitem__("n_known", 9),
+        }
+        for name, mutate in cases.items():
+            snap = example()
+            mutate(snap)
+            with self.subTest(case=name):
+                with self.assertRaises(SnapshotValidationError) as ctx:
+                    validate_snapshot(snap)
+                self.assertNotIn("oneOf", str(ctx.exception), "must fail the cross-check, not the schema")
+
     def test_input_not_mutated(self):
         snap = example()
         before = copy.deepcopy(snap)

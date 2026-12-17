@@ -131,6 +131,7 @@ A small pipe from an **aggregate strain snapshot** into the simulator. It **cons
 
 Loader behaviour you can rely on (each is covered in `tests/test_snapshot_loader.py`):
 
+- **Rejects inconsistent snapshots (never auto-corrects).** Source totals, per-type totals, per-site breakdowns and `n_known`/`n_excluded` evidence counts must agree, and `known` vs `abstained` must match `min_sample_for_aggregate`; the invariants are listed in the schema description.
 - **Refuses non-synthetic input.** `synthetic_only` must be `true`; there is no override.
 - **Abstention is preserved, never imputed.** If the snapshot abstained on a site's `strain_index`, no stressor or severity is derived from it and the abstention is reported.
 - **Deterministic.** Same snapshot + seed gives identical output; `random.Random(seed)` is the only randomness; no clock, no network, no sleeping.

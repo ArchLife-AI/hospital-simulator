@@ -150,6 +150,26 @@ def _parse_ts(text: str) -> datetime:
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
+def _check_aggregate(
+    label: str,
+    agg: Dict[str, Any],
+    expected_total: Optional[int],
+    expected_known: Optional[int],
+    min_sample: int,
+) -> None:
+    """Abstained <=> n_known < min_sample, and evidence counts must add up."""
+    if expected_total is not None and agg["n_known"] + agg["n_excluded"] != expected_total:
+        raise SnapshotValidationError(f"{label}: n_known + n_excluded != number of source readings")
+    if expected_known is not None and agg["n_known"] != expected_known:
+        raise SnapshotValidationError(f"{label}: n_known inconsistent with source data")
+    enough = agg["n_known"] >= min_sample
+    if (agg["state"] == "known") != enough:
+        raise SnapshotValidationError(
+            f"{label}: state {agg['state']!r} inconsistent with n_known={agg['n_known']} "
+            f"and min_sample_for_aggregate={min_sample}"
+        )
+
+
 def validate_snapshot(snapshot: Dict[str, Any], schema: Optional[Dict[str, Any]] = None) -> None:
     """Raise SnapshotValidationError unless the snapshot is schema-valid and safe to load."""
     errors = validate_against_schema(snapshot, schema or load_schema())
@@ -170,6 +190,7 @@ def validate_snapshot(snapshot: Dict[str, Any], schema: Optional[Dict[str, Any]]
         raise SnapshotValidationError("sites must be unique and sorted by site_ref ascending")
     if snapshot["overall"]["site_count"] != len(refs):
         raise SnapshotValidationError("overall.site_count does not match number of sites")
+    min_sample = snapshot["method"]["min_sample_for_aggregate"]
     by_type = snapshot["source"]["by_type"]
     if sum(by_type.values()) != snapshot["source"]["event_count"]:
         raise SnapshotValidationError("source.by_type does not sum to source.event_count")
@@ -193,6 +214,41 @@ def validate_snapshot(snapshot: Dict[str, Any], schema: Optional[Dict[str, Any]]
             raise SnapshotValidationError(f"site {ref}: sla_checks_* do not sum to lab.event_count")
         if sum(lab["defects_by_category"].values()) > lab["by_kind"]["defect_reported"]:
             raise SnapshotValidationError(f"site {ref}: defects_by_category exceeds defect_reported")
+
+        # aggregate evidence: n_known + n_excluded must cover exactly the readings behind it
+        strain = site["strain"]
+        lab_known = lab["sla_checks_met"] + lab["sla_checks_breached"]
+        for name, agg, expected_total, expected_known in (
+            ("intake.wait_minutes_mean", site["intake"]["wait_minutes_mean"], site["intake"]["event_count"], None),
+            ("strain.severity_mean", strain["severity_mean"], strain["signal_count"], None),
+            ("strain.strain_index", strain["strain_index"], strain["signal_count"], None),
+            ("lab.sla_met_rate", lab["sla_met_rate"], lab["event_count"], lab_known),
+        ):
+            _check_aggregate(f"site {ref}: {name}", agg, expected_total, expected_known, min_sample)
+
+    # source totals must equal the per-site data (never auto-corrected)
+    sites = snapshot["sites"]
+    if snapshot["source"]["event_count"] != sum(s["event_count"] for s in sites):
+        raise SnapshotValidationError("source.event_count != sum of per-site event_count")
+    for type_name, getter in (
+        ("ClinicIntakeEvent", lambda s: s["intake"]["event_count"]),
+        ("FrontlineStrainSignal", lambda s: s["strain"]["signal_count"]),
+        ("LabAccountabilityEvent", lambda s: s["lab"]["event_count"]),
+    ):
+        if by_type[type_name] != sum(getter(s) for s in sites):
+            raise SnapshotValidationError(
+                f"source.by_type.{type_name} != sum of per-site counts for that type"
+            )
+    overall = snapshot["overall"]["strain_index"]
+    _check_aggregate(
+        "overall.strain_index",
+        overall,
+        None,
+        sum(s["strain"]["strain_index"]["n_known"] for s in sites),
+        min_sample,
+    )
+    if overall["n_excluded"] != sum(s["strain"]["strain_index"]["n_excluded"] for s in sites):
+        raise SnapshotValidationError("overall.strain_index.n_excluded != sum over sites")
 
 
 # ---------------------------------------------------------------------------

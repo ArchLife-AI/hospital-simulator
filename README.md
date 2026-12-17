@@ -1,7 +1,7 @@
 **Institutional Mirror** is a pre-deployment healthcare AI governance simulator — **not clinical decision support and not patient-record software.** It runs *synthetic* emergency-department scenarios so an institution can rehearse governance decisions before any AI touches a real patient.
 
 - **Live:** <https://mirror.archlife.in> (HTTP 200 and page title "Institutional Mirror | ArchLife" checked 2026-12-17; `sandbox-v2.archlife.in` redirects here per `vercel-app/middleware.ts`)
-- **Licence:** SPDX `CC0-1.0` (see `LICENSE`; a licence review is pending in `docs/LICENSE_AUDIT.md`)
+- **Licence:** SPDX `CC0-1.0` (see `LICENSE`; the owner reviewed and kept CC0-1.0 — recorded in `docs/LICENSE_AUDIT.md`)
 
 > ⚠️ **Never use it on real patients, and never enter real PHI/PII.** All simulated patients are synthetic. Outputs are for private institutional rehearsal, not for treating, triaging, ranking or accrediting anyone.
 
@@ -101,11 +101,11 @@ python -m unittest discover -s tests -p "test_*.py"
 
 # Jest — from the repo root
 cd vercel-app
-npm ci                               # requires PR #7 (CI/lock repair) to be merged first; see note below
+npm ci                               # lockfile and ts-node 10.9.2 pin are on main (PR #7)
 npm test
 ```
 
-**`npm ci` depends on PR #7.** On `main` at this revision the lockfile is out of sync, so `npm ci` fails (npm 10 and 11) and `ts-node` (needed by `jest.config.ts`) is not declared. PR #7's branch pins `ts-node` 10.9.2 and repairs the lock; on that branch I verified `npm ci` and `npm test` on Node 20.20 / npm 10.9 (22 suites, 155 tests passed). Until #7 is merged, use `npm install && npm install --no-save ts-node` instead. This README does not change `package.json` or the lockfile.
+`npm ci` works on `main` since PR #7 repaired the lockfile and pinned `ts-node` 10.9.2 (needed by `jest.config.ts`). Verified on current `main` with Node 20.20 / npm 10.9: `npm ci` then `npm test` passed (22 suites, 155 tests). This README does not change `package.json` or the lockfile.
 
 **Run the app:**
 

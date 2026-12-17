@@ -1,6 +1,6 @@
-# Licence audit note (for human decision)
+# Licence audit note
 
-Status: **recommendation only. `LICENSE` is unchanged and nothing here takes effect without maintainer approval.**
+Status: **Owner decision: CC0-1.0 is retained. `LICENSE` is unchanged.** The analysis below is kept as a record; the Apache-2.0 / source-available options were considered and not adopted.
 
 ## Current state
 
@@ -20,12 +20,11 @@ Status: **recommendation only. `LICENSE` is unchanged and nothing here takes eff
 
 | Option | Fits when | Trade-off |
 |---|---|---|
-| **Keep CC0-1.0** | Maximum reuse; the goal is a public-good teaching/research artefact. | No patent grant, no protection against misuse as a ranking metric, not software-idiomatic. |
-| **Apache-2.0 for future commits** (**recommended**) | You want a conventional OSI software licence with an explicit patent grant and attribution/NOTICE, while staying open. | Mixed-licence history unless prior contributors agree; CC0 material already published stays CC0. Needs a clear "from commit X onward" statement. |
+| **Keep CC0-1.0** (**chosen by the owner**) | Maximum reuse; the goal is a public-good teaching/research artefact. | No patent grant, no protection against misuse as a ranking metric, not software-idiomatic. |
+| **Apache-2.0 for future commits** (was recommended; not adopted) | You want a conventional OSI software licence with an explicit patent grant and attribution/NOTICE, while staying open. | Mixed-licence history unless prior contributors agree; CC0 material already published stays CC0. Needs a clear "from commit X onward" statement. |
 | **Source-available (e.g. BUSL-1.1 or a custom use-restricted licence)** | You want to restrict commercial or punitive-metric use. | Not OSI open source; may deter academic/institutional adoption; custom terms need legal review. |
 
-## Suggested next steps (human-owned)
+## Follow-ups that remain open
 
-1. Decide the option above.
-2. Confirm the `glp`/PyGuLP licence and the provenance of the binary artefacts (items 3 and 5).
-3. If switching, add a new `LICENSE` and a `NOTICE`/README statement in a *separate* PR so history stays unambiguous.
+1. Confirm the `glp`/PyGuLP licence and the provenance of the binary artefacts (items 3 and 5); these matter regardless of the repo licence.
+2. Related: PR #4 (Institutional Mirror v2) was closed by the owner as superseded by #3/#5/#6.

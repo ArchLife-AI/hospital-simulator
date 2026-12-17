@@ -179,6 +179,20 @@ def validate_snapshot(snapshot: Dict[str, Any], schema: Optional[Dict[str, Any]]
             raise SnapshotValidationError(
                 f"site {site['site_ref']}: intake+strain+lab events != event_count"
             )
+        ref = site["site_ref"]
+        for name, total, parts in (
+            ("intake.by_kind", site["intake"]["event_count"], site["intake"]["by_kind"]),
+            ("strain.by_kind", site["strain"]["signal_count"], site["strain"]["by_kind"]),
+            ("lab.by_kind", site["lab"]["event_count"], site["lab"]["by_kind"]),
+        ):
+            if sum(parts.values()) != total:
+                raise SnapshotValidationError(f"site {ref}: {name} does not sum to its event count")
+        lab = site["lab"]
+        # every lab event carries an sla_met reading: met + breached + unresolved
+        if lab["sla_checks_met"] + lab["sla_checks_breached"] + lab["sla_checks_unresolved"] != lab["event_count"]:
+            raise SnapshotValidationError(f"site {ref}: sla_checks_* do not sum to lab.event_count")
+        if sum(lab["defects_by_category"].values()) > lab["by_kind"]["defect_reported"]:
+            raise SnapshotValidationError(f"site {ref}: defects_by_category exceeds defect_reported")
 
 
 # ---------------------------------------------------------------------------

@@ -80,6 +80,20 @@ class SnapshotLoaderTests(unittest.TestCase):
         with self.assertRaises(SnapshotValidationError):
             validate_snapshot(snap)
 
+    def test_rejects_inconsistent_nested_counts(self):
+        mutations = [
+            lambda s: s["sites"][0]["intake"]["by_kind"].__setitem__("walk_in", 999),
+            lambda s: s["sites"][0]["strain"]["by_kind"].__setitem__("queue_overload", 99),
+            lambda s: s["sites"][2]["lab"]["by_kind"].__setitem__("dispatched", 99),
+            lambda s: s["sites"][2]["lab"].__setitem__("sla_checks_met", 99),
+            lambda s: s["sites"][2]["lab"]["defects_by_category"].__setitem__("FRACTURE", 5),
+        ]
+        for mutate in mutations:
+            snap = example()
+            mutate(snap)
+            with self.assertRaises(SnapshotValidationError):
+                validate_snapshot(snap)
+
     def test_input_not_mutated(self):
         snap = example()
         before = copy.deepcopy(snap)

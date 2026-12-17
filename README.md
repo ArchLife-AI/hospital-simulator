@@ -101,12 +101,11 @@ python -m unittest discover -s tests -p "test_*.py"
 
 # Jest — from the repo root
 cd vercel-app
-npm install                          # `npm ci` currently fails on both npm 10 and 11: package-lock.json is out of sync with package.json
-npm install --no-save ts-node        # jest.config.ts is TypeScript and needs ts-node; it is not in package.json (npm 10 does not install it; npm 11 pulled it in as a peer)
+npm ci                               # requires PR #7 (CI/lock repair) to be merged first; see note below
 npm test
 ```
 
-CI and Dependabot are being added separately in PR #7; this README does not change `package.json` or the lockfile.
+**`npm ci` depends on PR #7.** On `main` at this revision the lockfile is out of sync, so `npm ci` fails (npm 10 and 11) and `ts-node` (needed by `jest.config.ts`) is not declared. PR #7's branch pins `ts-node` 10.9.2 and repairs the lock; on that branch I verified `npm ci` and `npm test` on Node 20.20 / npm 10.9 (22 suites, 155 tests passed). Until #7 is merged, use `npm install && npm install --no-save ts-node` instead. This README does not change `package.json` or the lockfile.
 
 **Run the app:**
 

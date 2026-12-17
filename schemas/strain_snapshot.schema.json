@@ -1,0 +1,435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "strain_snapshot.json",
+  "description": "Version 1.0.0. Descriptive aggregate of ingested clinic events. Self-contained: all definitions are in this file. Every aggregate is an AggregateNumber: either a known value with its n_known/n_excluded evidence counts, or an explicit abstention when fewer than method.min_sample_for_aggregate known readings exist. Unknown/abstained source readings are excluded from the aggregate and counted in n_excluded; nothing is imputed. strain_index is an unvalidated descriptive heuristic, not a clinical or statistical instrument. When synthetic_only is true the file contains generated data only. Cross-field invariants a consumer must enforce (JSON Schema cannot express them; inconsistent snapshots are rejected, never auto-corrected): source.event_count equals the sum of sites[].event_count; each source.by_type count equals the sum over sites of that site's intake.event_count (ClinicIntakeEvent), strain.signal_count (FrontlineStrainSignal) or lab.event_count (LabAccountabilityEvent); each site's event_count equals intake.event_count + strain.signal_count + lab.event_count, and each by_kind breakdown sums to its event count; sla_checks_met + sla_checks_breached + sla_checks_unresolved equals lab.event_count; for every AggregateNumber, state is 'known' if and only if n_known >= method.min_sample_for_aggregate, and n_known + n_excluded equals the number of source readings behind it (intake.event_count for wait_minutes_mean, strain.signal_count for severity_mean and strain_index, lab.event_count for sla_met_rate, with sla_met_rate.n_known equal to met + breached); overall.strain_index.n_known and n_excluded equal the sums over sites; abstained aggregates are excluded from every derived value.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_kind",
+    "generated_at",
+    "window",
+    "synthetic_only",
+    "source",
+    "method",
+    "overall",
+    "sites"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "snapshot_kind": {
+      "const": "strain_snapshot"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Events with occurred_at in [start, end) were aggregated."
+    },
+    "synthetic_only": {
+      "type": "boolean",
+      "description": "true iff every aggregated event had synthetic=true."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_count",
+        "by_type"
+      ],
+      "properties": {
+        "event_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_type": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ClinicIntakeEvent",
+            "FrontlineStrainSignal",
+            "LabAccountabilityEvent"
+          ],
+          "properties": {
+            "ClinicIntakeEvent": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FrontlineStrainSignal": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "LabAccountabilityEvent": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_sample_for_aggregate",
+        "strain_index_definition",
+        "validated"
+      ],
+      "properties": {
+        "min_sample_for_aggregate": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "strain_index_definition": {
+          "type": "string"
+        },
+        "validated": {
+          "const": false,
+          "description": "Always false in v1.0.0: the index has not been validated against any outcome."
+        }
+      }
+    },
+    "overall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "site_count",
+        "strain_index",
+        "unknown_reading_share"
+      ],
+      "properties": {
+        "site_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "strain_index": {
+          "$ref": "#/$defs/AggregateNumber"
+        },
+        "unknown_reading_share": {
+          "description": "Share of all Reading fields across all events that were unknown or abstained (0-1). null when there were no events.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "sites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "site_ref",
+          "event_count",
+          "intake",
+          "strain",
+          "lab"
+        ],
+        "properties": {
+          "site_ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{3,64}$"
+          },
+          "event_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "intake": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_count",
+              "by_kind",
+              "wait_minutes_mean"
+            ],
+            "properties": {
+              "event_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "by_kind": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "walk_in",
+                  "booked_checkin",
+                  "no_show",
+                  "cancellation",
+                  "recall_contact"
+                ],
+                "properties": {
+                  "walk_in": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "booked_checkin": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "no_show": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "cancellation": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "recall_contact": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "wait_minutes_mean": {
+                "$ref": "#/$defs/AggregateNumber"
+              }
+            }
+          },
+          "strain": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "signal_count",
+              "by_kind",
+              "severity_mean",
+              "strain_index"
+            ],
+            "properties": {
+              "signal_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "by_kind": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "queue_overload",
+                  "staff_overtime",
+                  "rework_pressure",
+                  "interruption_load",
+                  "other"
+                ],
+                "properties": {
+                  "queue_overload": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "staff_overtime": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "rework_pressure": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "interruption_load": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "other": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "severity_mean": {
+                "$ref": "#/$defs/AggregateNumber"
+              },
+              "strain_index": {
+                "$ref": "#/$defs/AggregateNumber"
+              }
+            }
+          },
+          "lab": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_count",
+              "by_kind",
+              "defects_by_category",
+              "sla_checks_met",
+              "sla_checks_breached",
+              "sla_checks_unresolved",
+              "sla_met_rate"
+            ],
+            "properties": {
+              "event_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "by_kind": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage_transition",
+                  "defect_reported",
+                  "sla_check",
+                  "dispatched"
+                ],
+                "properties": {
+                  "stage_transition": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "defect_reported": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "sla_check": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "dispatched": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "defects_by_category": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "IMPRESSION_VOID",
+                  "MARGIN_DISCREPANCY",
+                  "SHADE_MISMATCH",
+                  "FRACTURE",
+                  "FIT_ISSUE",
+                  "OCCLUSION_ERROR",
+                  "OTHER"
+                ],
+                "properties": {
+                  "IMPRESSION_VOID": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "MARGIN_DISCREPANCY": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "SHADE_MISMATCH": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "FRACTURE": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "FIT_ISSUE": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "OCCLUSION_ERROR": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "OTHER": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "sla_checks_met": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sla_checks_breached": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sla_checks_unresolved": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Lab events whose sla_met reading was unknown or abstained. Not counted as met or breached."
+              },
+              "sla_met_rate": {
+                "$ref": "#/$defs/AggregateNumber"
+              }
+            }
+          }
+        }
+      },
+      "description": "Sorted by site_ref ascending."
+    }
+  },
+  "$defs": {
+    "AggregateNumber": {
+      "description": "Aggregate of known readings, or an explicit abstention.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "value",
+            "n_known",
+            "n_excluded"
+          ],
+          "properties": {
+            "state": {
+              "const": "known"
+            },
+            "value": {
+              "type": "number"
+            },
+            "n_known": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "n_excluded": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "reason",
+            "n_known",
+            "n_excluded"
+          ],
+          "properties": {
+            "state": {
+              "const": "abstained"
+            },
+            "reason": {
+              "const": "insufficient_sample"
+            },
+            "n_known": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "n_excluded": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

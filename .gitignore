@@ -71,3 +71,7 @@ vercel-app/splash.html
 vercel-app/page.js
 vercel-app/chunk972.js
 *.bak
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/

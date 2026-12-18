@@ -16,23 +16,50 @@ jobs:
       run:
         working-directory: vercel-app
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch event commit anonymously
+        working-directory: .
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          git init .
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags --depth=1 \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 22.14.0
           cache: npm
           cache-dependency-path: vercel-app/package-lock.json
       - run: npm ci
-      - run: npm test -- --runInBand
+      - name: Run web tests
+        run: |
+          mkdir -p reports/web
+          npm test -- --runInBand --json --outputFile=reports/web/jest-results.json
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-only-placeholder
+      - name: Upload web test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-test-results
+          path: vercel-app/reports/web/
+          if-no-files-found: error
 
   python:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch event commit anonymously
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          git init .
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags --depth=1 \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-python@v5
         with:
           python-version: 3.12.16
@@ -43,4 +70,124 @@ jobs:
             ci/constraints-python.txt
       - run: python -m pip install -c ci/constraints-python.txt -r vercel-app/requirements.txt -r vercel-app/api/requirements.txt pytest ruff
       - run: ruff check --select E4,E7,E9 --ignore E401,E402 tests vercel-app/api
-      - run: python -m pytest -q tests
+      - name: Run python tests
+        env:
+          EVAL_REPORT_PYTEST_DESELECTED_FILE: reports/python/deselected.json
+          PYTHONPATH: scripts
+        run: |
+          mkdir -p reports/python
+          python -m pytest -q tests -p pytest_eval_report_plugin --junitxml=reports/python/junit.xml
+      - name: Upload python test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-test-results
+          path: reports/python/
+          if-no-files-found: error
+
+  eval-report:
+    needs: [python, web]
+    if: ${{ always() && needs.python.result != 'cancelled' && needs.web.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch event commit anonymously
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          git init .
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags --depth=1 \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.12.16
+      - run: python -m pip install jsonschema==4.26.0 rfc3339-validator==0.1.4
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-test-results
+          path: reports/python
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-test-results
+          path: reports/web
+      - name: Emit evaluation report
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+          CI_JOB_STATUS: ${{ (needs.python.result != 'success' || needs.web.result != 'success') && 'failure' || 'success' }}
+        run: |
+          python scripts/emit_eval_report.py \
+            --junit-xml reports/python/junit.xml \
+            --pytest-deselected-file reports/python/deselected.json \
+            --pytest-notes "JUnit XML from the python job (Python 3.12.16); the ruff lint check is not a test suite and is not included." \
+            --jest-json reports/web/jest-results.json \
+            --jest-notes "Jest JSON summary from the web job (Node.js 22.14.0); pending/skipped/todo assertions, if any, are reported as skipped; the Next.js build check is not a test suite and is not included." \
+            --language Python \
+            --language-version 3.12.16 \
+            --ci-job-status "$CI_JOB_STATUS" \
+            --abstention "Counts are test-runner results for this commit and are not a benchmark of the simulator's governance claims, non-clinical. Scope is limited to the pytest and Jest suites run in this CI workflow; ruff linting, the Next.js build check, Vercel deployments, external services, and unrun tests are not evaluated." \
+            --output eval_report.json
+      - name: Validate evaluation report against schema
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          from jsonschema import Draft202012Validator, FormatChecker
+
+          schema = json.loads(
+              Path("schemas/eval_report.schema.json").read_text(encoding="utf-8")
+          )
+          report = json.loads(
+              Path("eval_report.json").read_text(encoding="utf-8")
+          )
+          Draft202012Validator.check_schema(schema)
+          validator = Draft202012Validator(schema, format_checker=FormatChecker())
+          errors = sorted(
+              validator.iter_errors(report), key=lambda error: list(error.path)
+          )
+          if errors:
+              for error in errors:
+                  print(f"{list(error.path)}: {error.message}")
+              raise SystemExit(1)
+          print("eval_report.json satisfies schemas/eval_report.schema.json")
+          PY
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: eval_report.json
+          if-no-files-found: error
+
+  publish-eval-report:
+    needs: eval-report
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.eval-report.result == 'success' }}
+    concurrency:
+      group: eval-report-${{ github.repository }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch event commit anonymously
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          git init .
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch --no-tags --depth=1 \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/download-artifact@v4
+        with:
+          name: eval-report
+          path: reports
+      - name: Publish report to eval-reports
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/publish_eval_report.sh reports/eval_report.json

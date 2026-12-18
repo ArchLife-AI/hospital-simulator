@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "repo": "ArchLife-AI/hospital-simulator",
+  "commit_sha": "a53013241ce7445a7ab8b2191eed6463667a66c8",
+  "ref": "refs/heads/main",
+  "generated_at": "2026-12-18T04:37:17Z",
+  "runner": {
+    "os": "Linux",
+    "language": "Python",
+    "language_version": "3.12.16"
+  },
+  "suites": [
+    {
+      "name": "pytest",
+      "status": "pass",
+      "passed": 67,
+      "failed": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "notes": "JUnit XML from the python job (Python 3.12.16); the ruff lint check is not a test suite and is not included."
+    },
+    {
+      "name": "jest/vitest",
+      "status": "pass",
+      "passed": 155,
+      "failed": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "notes": "Jest JSON summary from the web job (Node.js 22.14.0); pending/skipped/todo assertions, if any, are reported as skipped; the Next.js build check is not a test suite and is not included."
+    }
+  ],
+  "overall_status": "pass",
+  "abstention": "Counts are test-runner results for this commit and are not a benchmark of the simulator's governance claims, non-clinical. Scope is limited to the pytest and Jest suites run in this CI workflow; ruff linting, the Next.js build check, Vercel deployments, external services, and unrun tests are not evaluated."
+}

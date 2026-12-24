@@ -42,7 +42,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-only-placeholder
       - name: Upload web test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-test-results
           path: vercel-app/reports/web/
@@ -79,7 +79,7 @@ jobs:
           python -m pytest -q tests -p pytest_eval_report_plugin --junitxml=reports/python/junit.xml
       - name: Upload python test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-test-results
           path: reports/python/
@@ -158,7 +158,7 @@ jobs:
           PY
       - name: Upload evaluation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eval-report
           path: eval_report.json
